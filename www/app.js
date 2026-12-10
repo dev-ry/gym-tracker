@@ -96,7 +96,8 @@ const DAYS = {
   legs:{label:"Legs",sub:"Quads, hamstrings, glutes and calves",color:"var(--legs)",slots:[
     {m:"quads",t:"compound"},{m:"quads",t:"isolation"},{m:"hamstrings"},{m:"glutes"},
     {m:"calves",p:"Gastrocnemius"},{m:"calves",p:"Soleus"}]},
-  routine:{label:"My routine",sub:"Your saved exercises",color:"var(--ink)",slots:[]}
+  routine:{label:"My routine",sub:"Your saved exercises",color:"var(--ink)",slots:[]},
+  history:{label:"History",sub:"Your last 10 workouts",color:"var(--ink)",slots:[]}
 };
 
 /* 6. LOGIC: find exercises that fit a slot and aren't already in the workout, then pick one at random */
@@ -116,9 +117,9 @@ const BASE_KEY = "gym-plan-v1";
 let KEY = BASE_KEY;   // becomes "gym-plan-v1:<user id>" while someone is signed in
 let storageOk = true;
 function load(){
-  try { const raw = localStorage.getItem(KEY); if(raw){ const d = JSON.parse(raw); return {logs:d.logs||{}, links:d.links||{}, custom:Array.isArray(d.custom)?d.custom:[], routine:Array.isArray(d.routine)?d.routine:[]}; } }
+  try { const raw = localStorage.getItem(KEY); if(raw){ const d = JSON.parse(raw); return {logs:d.logs||{}, links:d.links||{}, custom:Array.isArray(d.custom)?d.custom:[], routine:Array.isArray(d.routine)?d.routine:[], history:cleanHistory(d.history)}; } }
   catch(e) { storageOk = false; }
-  return {logs:{}, links:{}, custom:[], routine:[]};
+  return {logs:{}, links:{}, custom:[], routine:[], history:[]};
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e) { storageOk = false; } markDirty(); cloudSoon(); }
 /* which day each muscle belongs to: this is how a new exercise finds its place in Push, Pull or Legs */
@@ -184,9 +185,11 @@ function render(){
   const d = DAYS[day];
   document.documentElement.style.setProperty("--accent", d.color);
   document.getElementById("tabs").innerHTML = Object.keys(DAYS).map(k =>
-    `<button class="tab${k === "routine" ? " wide" : ""}" aria-pressed="${k===day}" onclick="setDay('${k}')" ${k===day?'style="--accent:'+DAYS[k].color+'"':''}>${DAYS[k].label}</button>`).join("");
-  document.getElementById("again").hidden = day === "routine";
+    `<button class="tab${k === "routine" || k === "history" ? " half" : ""}" aria-pressed="${k===day}" onclick="setDay('${k}')" ${k===day?'style="--accent:'+DAYS[k].color+'"':''}>${DAYS[k].label}</button>`).join("");
+  document.getElementById("again").hidden = day === "routine" || day === "history";
+  renderHistory();
   renderPicker();
+  if (day === "history") { document.getElementById("list").innerHTML = ""; return; }
   if (day === "routine") {
     document.getElementById("list").innerHTML = routineHTML();
     if (!storageOk) document.getElementById("note").textContent = "Saving is not available in this browser, so logs and links will be lost when you close the page.";
@@ -385,6 +388,123 @@ function syncPart(){
 }
 document.getElementById("add").addEventListener("change", e => { if (e.target.id === "a-group") syncPart(); });
 
+/* 14. WORKOUT HISTORY (in My routine): your last 10 workouts, each with a date and the parts of the muscles you worked.
+      A "part key" is "muscle|part", for example "back|Mid-back" or "biceps|Short head". Muscles without parts use "quads|". */
+const partKey = (m, p) => m + "|" + (p || "");
+function splitKey(k){ const i = k.indexOf("|"); return [k.slice(0, i), k.slice(i + 1)]; }
+function validPartKey(k){
+  if (typeof k !== "string" || k.indexOf("|") < 0) return false;
+  const [m, p] = splitKey(k);
+  if (!Object.prototype.hasOwnProperty.call(MUSCLE_DAY, m)) return false;
+  return partsOf(m).length ? partsOf(m).includes(p) : p === "";
+}
+function partRank(k){ const [m, p] = splitKey(k); return Object.keys(MUSCLE_DAY).indexOf(m) * 100 + Math.max(0, partsOf(m).indexOf(p)); }
+/* cleanHistory checks every saved workout, puts the newest first, and keeps only the latest 10 */
+function cleanHistory(arr){
+  const seen = new Set(), good = [];
+  (Array.isArray(arr) ? arr : []).forEach(h => {
+    if (!h || typeof h.id !== "string" || seen.has(h.id) || !/^\d{4}-\d{2}-\d{2}$/.test(h.date) || !Array.isArray(h.parts)) return;
+    const parts = [...new Set(h.parts.filter(validPartKey))].sort((a, b) => partRank(a) - partRank(b));
+    if (!parts.length) return;
+    seen.add(h.id);
+    good.push({ id: h.id, date: h.date, parts });
+  });
+  return good.map((h, k) => ({ h, k }))
+    .sort((a, b) => a.h.date < b.h.date ? 1 : a.h.date > b.h.date ? -1 : a.k - b.k)
+    .map(o => o.h).slice(0, 10);
+}
+function labelOf(k){ const [m, p] = splitKey(k); return p || cap(m); }
+function describeParts(keys){
+  const byMuscle = new Map();
+  keys.forEach(k => { const [m, p] = splitKey(k); if (!byMuscle.has(m)) byMuscle.set(m, []); if (p) byMuscle.get(m).push(p); });
+  return [...byMuscle].map(([m, ps]) => ps.length ? cap(m) + ": " + ps.join(", ") : cap(m)).join("; ");
+}
+function fmtLong(iso){
+  const d = new Date(iso + "T00:00:00"), sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString(undefined, sameYear ? {weekday:"short", month:"short", day:"numeric"} : {weekday:"short", month:"short", day:"numeric", year:"numeric"});
+}
+
+/* what the form is showing right now (kept in variables so a redraw never loses it) */
+let histSel = new Set(), histDate = "", histMenu = false, histMsg = "", histDel = null;
+function selText(){ return histSel.size ? [...histSel].sort((a, b) => partRank(a) - partRank(b)).map(labelOf).join(", ") : "Nothing selected yet"; }
+function updateHistSummary(){
+  const c = document.getElementById("h-count"), s = document.getElementById("h-sel");
+  if (c) c.textContent = histSel.size ? histSel.size + " selected" : "Choose muscles";
+  if (s) s.textContent = selText();
+}
+function renderHistory(){
+  const box = document.getElementById("history");
+  if (day !== "history") { box.innerHTML = ""; return; }
+  if (!histDate) histDate = today();
+  const chip = (m, p) => { const k = partKey(m, p); return `<label class="opt"><input type="checkbox" data-hk="${esc(k)}"${histSel.has(k) ? " checked" : ""}> ${esc(p || cap(m))}</label>`; };
+  /* the dropdown lists every part of every muscle, grouped by Pull / Push / Legs */
+  const groups = DAY_ORDER.map(d => {
+    let out = `<div class="dd-day">${DAYS[d].label}</div>`, loose = "";
+    Object.keys(MUSCLE_DAY).filter(m => MUSCLE_DAY[m] === d).forEach(m => {
+      const ps = partsOf(m);
+      if (ps.length) {
+        if (loose) { out += `<div class="opts">${loose}</div>`; loose = ""; }
+        out += `<div class="dd-muscle">${cap(m)}</div><div class="opts">${ps.map(p => chip(m, p)).join("")}</div>`;
+      } else loose += chip(m, "");
+    });
+    return out + (loose ? `<div class="opts">${loose}</div>` : "");
+  }).join("");
+  const rows = store.history.map(h => `<div class="hrow"><div><b>${esc(fmtLong(h.date))}</b><div class="hparts">${esc(describeParts(h.parts))}</div></div>
+      <button class="btn ghost" type="button" data-hs="del" data-id="${esc(h.id)}">${histDel === h.id ? "Tap again to remove" : "Remove"}</button></div>`).join("");
+  box.innerHTML = `<div class="addbox">
+    <h2 class="group">Workout history</h2>
+    <label for="h-date">Date</label><input id="h-date" type="date" value="${esc(histDate)}" max="${esc(today())}">
+    <label for="h-btn">Muscles worked</label>
+    <button class="ddbtn" id="h-btn" type="button" data-hs="menu" aria-expanded="${histMenu}" aria-controls="h-panel"><span id="h-count">${histSel.size ? histSel.size + " selected" : "Choose muscles"}</span></button>
+    <div class="ddpanel" id="h-panel" role="group" aria-label="Muscles worked"${histMenu ? "" : " hidden"}>${groups}</div>
+    <p class="hsel" id="h-sel">${esc(selText())}</p>
+    <div class="row"><button class="btn" type="button" data-hs="save">Save workout</button><button class="btn ghost" type="button" data-hs="fill">Use what I logged today</button></div>
+    <p class="msg" role="status">${esc(histMsg)}</p>
+    <h3 class="part">Last 10 workouts</h3>
+    ${rows || '<p class="empty">No workouts saved yet.</p>'}
+  </div>`;
+}
+document.getElementById("history").addEventListener("click", e => {
+  const b = e.target.closest("[data-hs]"); if (!b) return;
+  const a = b.dataset.hs;
+  if (a === "menu") { histMenu = !histMenu; renderHistory(); const btn = document.getElementById("h-btn"); if (btn) btn.focus(); return; }
+  if (a === "save") {
+    const dEl = document.getElementById("h-date"); histDate = dEl ? dEl.value : histDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(histDate)) histMsg = "Pick the date of the workout.";
+    else if (histDate > today()) histMsg = "Pick today or an earlier date.";
+    else if (!histSel.size) histMsg = "Choose at least one muscle.";
+    else {
+      const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: histDate, parts: [...histSel] };
+      store.history = cleanHistory([entry, ...store.history]);
+      const kept = store.history.some(h => h.id === entry.id);
+      save();
+      histSel = new Set(); histDate = today(); histMenu = false; histDel = null;
+      histMsg = kept ? "Workout saved." : "That date is older than your last 10 workouts, so it was not kept.";
+    }
+  }
+  else if (a === "fill") {
+    /* look through today's logged exercises and tick the muscle part each one works */
+    const t = today(); let n = 0;
+    Object.keys(store.logs).forEach(name => {
+      const l = store.logs[name], ex = EXERCISES.find(x => x.n === name);
+      if (ex && Array.isArray(l) && l.some(x => x && x.date === t)) { const k = partKey(ex.m, ex.p); if (validPartKey(k)) { histSel.add(k); n++; } }
+    });
+    if (n) histDate = t;
+    histMsg = n ? `Selected the muscles from ${n} exercise${n === 1 ? "" : "s"} logged today.` : "No exercises logged today yet.";
+  }
+  else if (a === "del") {
+    const id = b.dataset.id;
+    if (histDel !== id) histDel = id;   // first tap asks, second tap removes
+    else { store.history = store.history.filter(h => h.id !== id); save(); histDel = null; histMsg = "Workout removed."; }
+  }
+  renderHistory();
+});
+document.getElementById("history").addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.hk) { if (t.checked) histSel.add(t.dataset.hk); else histSel.delete(t.dataset.hk); updateHistSummary(); }
+  else if (t.id === "h-date") histDate = t.value;
+});
+
 /* 12. ACCOUNTS AND CLOUD SYNC (Supabase)
       Each person signs in with their own account. Their data lives in two places: a copy on this phone (so the app works
       without signal) and one row in the Supabase database that only they can read. Not signed in = "guest": phone copy only. */
@@ -409,15 +529,15 @@ function markDirty(){ rev++; flag(dirtyKey(), true); }
 function withTimeout(p, ms){ return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]); }
 function who(){ return me ? ((me.user_metadata && me.user_metadata.display_name) || me.email || "you") : ""; }
 
-function payload(){ return JSON.parse(JSON.stringify({logs:store.logs, links:store.links, custom:store.custom, routine:store.routine})); }
+function payload(){ return JSON.parse(JSON.stringify({logs:store.logs, links:store.links, custom:store.custom, routine:store.routine, history:store.history})); }
 function normalizeData(d){
   d = d && typeof d === "object" ? d : {};
   const obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
-  return {logs:obj(d.logs), links:obj(d.links), custom:Array.isArray(d.custom) ? d.custom : [], routine:Array.isArray(d.routine) ? d.routine : []};
+  return {logs:obj(d.logs), links:obj(d.links), custom:Array.isArray(d.custom) ? d.custom : [], routine:Array.isArray(d.routine) ? d.routine : [], history:Array.isArray(d.history) ? d.history : []};
 }
 /* mergeData(a, b) combines two copies without losing anything; b wins when both logged the same exercise on the same day */
 function mergeData(a, b){
-  const out = {logs:{}, links:Object.assign({}, a.links, b.links), custom:[], routine:[]};
+  const out = {logs:{}, links:Object.assign({}, a.links, b.links), custom:[], routine:[], history:[]};
   new Set([...Object.keys(a.logs), ...Object.keys(b.logs)]).forEach(n => {
     const byDate = {};
     [...(Array.isArray(a.logs[n]) ? a.logs[n] : []), ...(Array.isArray(b.logs[n]) ? b.logs[n] : [])].forEach(e => { if (e && typeof e.date === "string") byDate[e.date] = e; });
@@ -426,12 +546,15 @@ function mergeData(a, b){
   const seen = new Set();
   [...a.custom, ...b.custom].forEach(c => { if (c && typeof c.n === "string" && !seen.has(c.n)) { seen.add(c.n); out.custom.push(c); } });
   out.routine = [...new Set([...a.routine, ...b.routine])];
+  const hs = new Map();   // workouts are matched by id, so the same workout is never counted twice
+  [...a.history, ...b.history].forEach(h => { if (h && typeof h.id === "string") hs.set(h.id, h); });
+  out.history = cleanHistory([...hs.values()]);
   return out;
 }
 /* adopt() swaps in a new copy of the data and redraws only if something actually changed */
 function adopt(d){
   const before = JSON.stringify(payload());
-  store.logs = d.logs; store.links = d.links; store.custom = d.custom; store.routine = d.routine;
+  store.logs = d.logs; store.links = d.links; store.custom = d.custom; store.routine = d.routine; store.history = cleanHistory(d.history);
   registerCustom();
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e) {}
   if (workout.some(w => !EXERCISES.some(x => x.n === w.n))) workout = build(day);
@@ -489,7 +612,7 @@ async function syncDown(){
 
 /* --- guest data: what was saved on this phone before anyone signed in --- */
 function readGuest(){ try { const raw = localStorage.getItem(BASE_KEY); return raw ? normalizeData(JSON.parse(raw)) : null; } catch(e) { return null; } }
-function hasData(d){ return !!d && (Object.keys(d.logs).length > 0 || Object.keys(d.links).length > 0 || d.custom.length > 0 || d.routine.length > 0); }
+function hasData(d){ return !!d && (Object.keys(d.logs).length > 0 || Object.keys(d.links).length > 0 || d.custom.length > 0 || d.routine.length > 0 || d.history.length > 0); }
 function decideImport(doIt){
   if (!me) return;
   if (doIt && importOffer) {
@@ -504,7 +627,7 @@ function decideImport(doIt){
 /* --- switching between people: each profile has its own copy on this phone, so people sharing a phone never mix --- */
 function reloadLocal(){
   const d = load();
-  store.logs = d.logs; store.links = d.links; store.custom = d.custom; store.routine = d.routine;
+  store.logs = d.logs; store.links = d.links; store.custom = d.custom; store.routine = d.routine; store.history = cleanHistory(d.history);
   registerCustom();
   workout = build(day); open = null; editing = false; confirmDel = null; msg = "";
   render();

@@ -21,7 +21,9 @@ main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
 h1{font:700 34px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 16px}
 
 /* 2. DAY PICKER */
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:22px}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:22px}
+.tabs .tab{grid-column:span 2}
+.tabs .tab.half{grid-column:span 3}
 .tab{font:700 24px "Barlow Condensed","Arial Narrow",sans-serif;padding:14px 0;border-radius:10px;
   border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .tab[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
@@ -50,7 +52,7 @@ h1{font:700 34px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 16
 .panel{padding:4px 14px 14px;border-top:1px solid var(--line)}
 .fields{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
 .fields label{font-size:14px;color:var(--mute);display:block}
-input[type=number],input[type=url],input[type=text],input[type=email],input[type=password],select{width:100%;padding:10px;font:inherit;font-size:18px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
+input[type=number],input[type=url],input[type=text],input[type=email],input[type=password],input[type=date],select{width:100%;padding:10px;font:inherit;font-size:18px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .btn{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-size:16px;background:var(--accent);color:var(--on);cursor:pointer}
 .btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
@@ -75,3 +77,21 @@ input[type=number],input[type=url],input[type=text],input[type=email],input[type
 .acct b{color:var(--ink);font-weight:500}
 #account .addbox{margin-top:0;margin-bottom:16px}
 
+
+/* 14. WORKOUT HISTORY */
+.ddbtn{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px;margin-top:4px;font:inherit;font-size:18px;text-align:left;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.ddbtn::after{content:"";border:6px solid transparent;border-top-color:currentColor;margin-top:6px}
+.ddbtn[aria-expanded="true"]::after{transform:rotate(180deg);margin-top:-6px}
+.ddpanel{margin-top:6px;padding:4px 10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);max-height:340px;overflow:auto}
+.dd-day{font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;margin:12px 0 0}
+.dd-muscle{font-weight:500;margin:10px 0 4px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:6px}
+.dd-muscle + .opts{margin-top:0}
+.addbox label.opt{display:inline-flex;align-items:center;gap:6px;margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:16px;cursor:pointer}
+.addbox label.opt:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.opt input{width:18px;height:18px;margin:0}
+.hsel{color:var(--mute);font-size:15px;margin:10px 0 0}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.hrow b{font-weight:500}
+.hparts{color:var(--mute);font-size:15px;margin-top:2px}
+.hrow .btn{flex:none;padding:8px 10px;font-size:14px}
