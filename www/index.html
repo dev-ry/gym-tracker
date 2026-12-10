@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gym Plan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Today’s plan</h1>
+  <div id="account"></div>
+  <div class="tabs" id="tabs"></div>
+  
+  <div id="list"></div>
+  <div id="picker"></div>
+  <button class="new" id="again">New workout</button>
+  <div id="add"></div>
+  <p class="note" id="note">Tap an exercise to log it or add a demo link.</p>
+  <p class="note" id="sync" role="status">Saved on this phone only.</p>
+</main>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

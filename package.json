@@ -1,0 +1,9 @@
+{
+  "name": "gym-plan-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Workout planner with push/pull/legs workouts, a saved routine, and per-person profiles.",
+  "scripts": {
+    "start": "npx --yes serve www -l 5173"
+  }
+}

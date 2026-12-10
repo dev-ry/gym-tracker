@@ -1,0 +1,77 @@
+/* 1. DESIGN TOKENS: every color lives here, so changing the look means editing one spot */
+:root{
+  --bg:#ECEEF0; --card:#FFFFFF; --ink:#1B1F24; --mute:#5B646E; --line:#D3D8DD;
+  --push:#C23A2A; --pull:#2A5FBF; --legs:#8F6400; --on:#FFFFFF;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181C; --card:#1F242A; --ink:#EEF0F2; --mute:#9AA3AD; --line:#323A43;
+    --push:#F0705F; --pull:#7FA6F2; --legs:#E3A81C; --on:#14171A;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181C; --card:#1F242A; --ink:#EEF0F2; --mute:#9AA3AD; --line:#323A43;
+  --push:#F0705F; --pull:#7FA6F2; --legs:#E3A81C; --on:#14171A;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Barlow",system-ui,sans-serif;font-size:17px}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 34px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 16px}
+
+/* 2. DAY PICKER */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:22px}
+.tab{font:700 24px "Barlow Condensed","Arial Narrow",sans-serif;padding:14px 0;border-radius:10px;
+  border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* 3. WORKOUT LIST */
+.group{font:700 26px "Barlow Condensed","Arial Narrow",sans-serif;margin:22px 0 10px;padding-bottom:4px;border-bottom:3px solid var(--accent)}
+#list .group:first-child{margin-top:0}
+.part{font:600 19px "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mute);margin:14px 0 8px}
+.group + .part{margin-top:0}
+.ex .info{min-width:0}
+.wt{font:600 22px "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap;text-align:right;min-width:54px;padding-left:12px;border-left:1px solid var(--line)}
+.wt small{font:500 14px "Barlow",system-ui,sans-serif;color:var(--mute)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tab.wide{grid-column:1 / -1}
+.daybar{margin:22px 0 4px;padding:6px 12px;border-radius:8px;background:var(--accent);color:var(--on);font:700 22px "Barlow Condensed","Arial Narrow",sans-serif}
+#list > section:first-child > .daybar{margin-top:0}
+.empty{color:var(--mute);margin:8px 0 14px}
+.ex{background:var(--card);border-radius:10px;border-left:8px solid var(--accent);margin-bottom:10px;overflow:hidden}
+.head{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:12px 12px 12px 14px;cursor:pointer}
+.ex .name{font-weight:500;font-size:18px}
+.ex .tags{color:var(--mute);font-size:14px;margin-top:2px}
+.ex .last{font-size:15px;margin-top:6px}
+.ex .info{flex:1}
+.sets{font:600 22px "Barlow Condensed","Arial Narrow",sans-serif;white-space:nowrap}
+.panel{padding:4px 14px 14px;border-top:1px solid var(--line)}
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.fields label{font-size:14px;color:var(--mute);display:block}
+input[type=number],input[type=url],input[type=text],input[type=email],input[type=password],select{width:100%;padding:10px;font:inherit;font-size:18px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-size:16px;background:var(--accent);color:var(--on);cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.panel a{color:var(--ink);font-weight:500}
+.msg{font-size:15px;margin:8px 0 0}
+.new{width:100%;margin-top:6px;padding:14px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer}
+.note{color:var(--mute);font-size:14px;margin-top:14px}
+.addtoggle{width:100%;margin-top:10px;padding:14px;border-radius:10px;border:2px dashed var(--line);background:none;color:var(--ink);font:700 20px "Barlow Condensed","Arial Narrow",sans-serif;cursor:pointer}
+.addbox{background:var(--card);border-radius:10px;padding:14px;margin-top:14px}
+.addbox .group{margin-top:0}
+.addbox label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
+.addbox .chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:16px}
+.addbox .chk input{width:20px;height:20px;margin:0}
+.pklist .group{margin-top:16px}
+.daybar + .group{margin-top:14px}
+.pk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--bg);border-left:6px solid var(--accent);border-radius:8px;padding:8px 8px 8px 12px;margin-bottom:8px}
+.pkname{font-weight:500;min-width:0}
+.pkname small{display:block;color:var(--mute);font-weight:400;font-size:14px}
+.pk .btn{min-width:76px}
+/* 13. ACCOUNT STRIP */
+.acct{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:-6px 0 16px;color:var(--mute);font-size:15px}
+.acct b{color:var(--ink);font-weight:500}
+#account .addbox{margin-top:0;margin-bottom:16px}
+
